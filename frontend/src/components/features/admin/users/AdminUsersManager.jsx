@@ -98,6 +98,16 @@ export const MODULE_DEFINITIONS = [
     defaultInEditor: false,
   },
   {
+    id: "pmpzi",
+    label: "PMPZI / Zona Integritas",
+    description: "Kelola dokumen SK/pedoman, berita, dan video Pembangunan Zona Integritas.",
+    icon: ShieldCheck,
+    color: "text-teal-600 bg-teal-50 dark:bg-teal-950/40",
+    granular: ["pmpzi:view", "pmpzi:manage"],
+    defaultInAdmin: true,
+    defaultInEditor: false,
+  },
+  {
     id: "pengaturan",
     label: "Pengaturan Identitas",
     description: "Konfigurasi nama kantor, profil instansi, kontak, dan tautan sosial media.",

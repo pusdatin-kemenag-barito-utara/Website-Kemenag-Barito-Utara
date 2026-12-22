@@ -26,6 +26,9 @@ export default function RealtimeSync() {
     let unsubscribeBerita = null;
     let unsubscribeSettings = null;
     let unsubscribeSlides = null;
+    let unsubscribePmpziDok = null;
+    let unsubscribePmpziBerita = null;
+    let unsubscribePmpziVideo = null;
     let refreshTimer = null;
 
     const scheduleRefresh = (prefix = "", immediateReload = false) => {
@@ -75,6 +78,33 @@ export default function RealtimeSync() {
           unsubscribeSlides = unsub;
         })
         .catch(() => {});
+
+      pb.collection("pmpzi_dokumen")
+        .subscribe("*", () => {
+          invalidatePublicCache("pmpzi:dokumen", { notifyServer: true });
+        })
+        .then((unsub) => {
+          unsubscribePmpziDok = unsub;
+        })
+        .catch(() => {});
+
+      pb.collection("pmpzi_berita")
+        .subscribe("*", () => {
+          invalidatePublicCache("pmpzi:berita", { notifyServer: true });
+        })
+        .then((unsub) => {
+          unsubscribePmpziBerita = unsub;
+        })
+        .catch(() => {});
+
+      pb.collection("pmpzi_video")
+        .subscribe("*", () => {
+          invalidatePublicCache("pmpzi:video", { notifyServer: true });
+        })
+        .then((unsub) => {
+          unsubscribePmpziVideo = unsub;
+        })
+        .catch(() => {});
     } catch {
       // Abaikan error SSE
     }
@@ -90,6 +120,12 @@ export default function RealtimeSync() {
         else pb.collection("site_settings").unsubscribe("*").catch(() => {});
         if (unsubscribeSlides) unsubscribeSlides();
         else pb.collection("homepage_slides").unsubscribe("*").catch(() => {});
+        if (unsubscribePmpziDok) unsubscribePmpziDok();
+        else pb.collection("pmpzi_dokumen").unsubscribe("*").catch(() => {});
+        if (unsubscribePmpziBerita) unsubscribePmpziBerita();
+        else pb.collection("pmpzi_berita").unsubscribe("*").catch(() => {});
+        if (unsubscribePmpziVideo) unsubscribePmpziVideo();
+        else pb.collection("pmpzi_video").unsubscribe("*").catch(() => {});
       } catch {}
     };
   }, [router]);

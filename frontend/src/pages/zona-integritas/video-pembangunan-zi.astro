@@ -2,8 +2,10 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import VideoPembangunanZiShell from "@/components/features/zona-integritas/VideoPembangunanZiShell";
 import { breadcrumbSchema } from "@/lib/structured-data";
+import { getPublicPmpziVideos } from "@/lib/pocketbase/db";
 
 export const prerender = false;
+const initialVideos = await getPublicPmpziVideos();
 ---
 
 <BaseLayout
@@ -18,5 +20,5 @@ export const prerender = false;
     ]),
   ]}
 >
-  <VideoPembangunanZiShell client:load />
+  <VideoPembangunanZiShell initialVideos={initialVideos} client:load />
 </BaseLayout>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import {
   Video,
@@ -17,68 +17,21 @@ import Providers from "@/components/layout/Providers";
 import Header from "@/components/layout/Header/Header";
 import Footer from "@/components/layout/Footer/Footer";
 import PageBanner from "@/components/common/PageBanner";
+import { getPocketBase } from "@/lib/pocketbase/client";
+import {
+  PMPZI_VIDEO_CATEGORIES,
+  resolvePmpziVideo,
+} from "@/lib/pmpzi";
+import { usePmpziRealtime } from "@/hooks/usePmpziRealtime";
 
-const CATEGORIES = [
-  { id: "all", label: "Semua Video" },
-  { id: "Profil ZI", label: "Profil ZI" },
-  { id: "Sosialisasi 5S", label: "Sosialisasi 5S" },
-  { id: "Anti-Gratifikasi", label: "Anti-Gratifikasi" },
-  { id: "Digitalisasi PTSP", label: "Digitalisasi PTSP" },
-];
-
-const ZI_VIDEOS_DATA = [
-  {
-    id: "vid-zi-1",
-    title: "Video Profil Pembangunan Zona Integritas Kemenag Barito Utara",
-    category: "Profil ZI",
-    date: "25 Juli 2026",
-    duration: "05:42",
-    views: 840,
-    badgeColor: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
-    description: "Gambaran umum komitmen dan langkah konkrit Kankemenag Kab. Barito Utara dalam mewujudkan Zone Integritas menuju WBK/WBBM.",
-    youtubeId: "dQw4w9WgXcQ",
-    embedUrl: "https://www.youtube.com/embed/dQw4w9WgXcQ",
-  },
-  {
-    id: "vid-zi-2",
-    title: "Sosialisasi Budaya Kerja 5S & Motto Melayani dengan HAPAKAT",
-    category: "Sosialisasi 5S",
-    date: "18 Juli 2026",
-    duration: "03:15",
-    views: 620,
-    badgeColor: "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300",
-    description: "Panduan etika pelayanan ramah (Senyum, Sapa, Salam, Sopan, Santun) serta nilai HAPAKAT bagi petugas frontline.",
-    youtubeId: "dQw4w9WgXcQ",
-    embedUrl: "https://www.youtube.com/embed/dQw4w9WgXcQ",
-  },
-  {
-    id: "vid-zi-3",
-    title: "Public Campaign Penolakan Pungli & Tolak Gratifikasi Kemenag Barut",
-    category: "Anti-Gratifikasi",
-    date: "10 Juli 2026",
-    duration: "02:50",
-    views: 510,
-    badgeColor: "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300",
-    description: "Imbauan resmi kepastian transparansi biaya layanan dan penolakan tegas terhadap segala bentuk imbalan ilegal.",
-    youtubeId: "dQw4w9WgXcQ",
-    embedUrl: "https://www.youtube.com/embed/dQw4w9WgXcQ",
-  },
-  {
-    id: "vid-zi-4",
-    title: "Panduan Penggunaan Layanan Terpadu PTSP SI ATAK Berbasis Digital",
-    category: "Digitalisasi PTSP",
-    date: "05 Juli 2026",
-    duration: "04:10",
-    views: 730,
-    badgeColor: "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300",
-    description: "Tutorial alur permohonan rekomendasi keagamaan dan pencatatan nikah secara online melalui portal PTSP SI ATAK.",
-    youtubeId: "dQw4w9WgXcQ",
-    embedUrl: "https://www.youtube.com/embed/dQw4w9WgXcQ",
-  },
-];
-
-export default function VideoPembangunanZiShell() {
+export default function VideoPembangunanZiShell({ initialVideos = [] }) {
   const [mounted, setMounted] = useState(false);
+  const [videos, setVideos] = useState(() =>
+    Array.isArray(initialVideos) ? initialVideos : []
+  );
+  const [loading, setLoading] = useState(
+    () => !(Array.isArray(initialVideos) && initialVideos.length > 0)
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [activeVideo, setActiveVideo] = useState(null);
@@ -86,6 +39,32 @@ export default function VideoPembangunanZiShell() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  const loadVideos = React.useCallback(async () => {
+    try {
+      const pb = getPocketBase();
+      const records = await pb.collection("pmpzi_video").getFullList({
+        filter: "is_published = true",
+        sort: "sort_order,-published_at",
+        requestKey: null,
+      });
+      const resolved = (records || [])
+        .map(resolvePmpziVideo)
+        .filter((v) => v && v.videoType !== "none");
+      setVideos(resolved);
+    } catch (err) {
+      console.error("[PMPZI] Gagal memuat video ZI:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (Array.isArray(initialVideos) && initialVideos.length > 0) return;
+    loadVideos();
+  }, [initialVideos, loadVideos]);
+
+  usePmpziRealtime("pmpzi_video", loadVideos);
 
   useEffect(() => {
     if (activeVideo) {
@@ -98,14 +77,47 @@ export default function VideoPembangunanZiShell() {
     };
   }, [activeVideo]);
 
-  const filteredVideos = ZI_VIDEOS_DATA.filter((item) => {
-    const matchesCategory =
-      selectedCategory === "all" || item.category === selectedCategory;
-    const matchesSearch =
-      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.description.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  const categories = useMemo(() => {
+    const dynamicCats = new Set(PMPZI_VIDEO_CATEGORIES);
+    for (const v of videos) {
+      if (v.category) dynamicCats.add(v.category);
+    }
+    return [
+      { id: "all", label: "Semua Video" },
+      ...Array.from(dynamicCats).map((c) => ({ id: c, label: c })),
+    ];
+  }, [videos]);
+
+  const filteredVideos = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return videos.filter((item) => {
+      const matchesCategory =
+        selectedCategory === "all" || item.category === selectedCategory;
+      const matchesSearch =
+        !q ||
+        item.title.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q);
+      return matchesCategory && matchesSearch;
+    });
+  }, [videos, selectedCategory, searchQuery]);
+
+  const handleOpenVideo = (vid) => {
+    setActiveVideo(vid);
+    if (!vid?.id) return;
+    fetch(`/api/pmpzi/video/${encodeURIComponent(vid.id)}/view`, {
+      method: "POST",
+      keepalive: true,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        const nextViews = payload?.data?.views ?? payload?.views;
+        if (typeof nextViews === "number") {
+          setVideos((prev) => prev.map((it) => (it.id === vid.id ? { ...it, views: nextViews } : it)));
+          setActiveVideo((prev) => (prev && prev.id === vid.id ? { ...prev, views: nextViews } : prev));
+        }
+      })
+      .catch(() => {});
+  };
 
   return (
     <Providers>
@@ -160,11 +172,11 @@ export default function VideoPembangunanZiShell() {
 
                 {/* Category Filter Tabs */}
                 <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-                  <span className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 mr-2">
+                  <span className="mr-2 flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400">
                     <Filter className="h-3.5 w-3.5" />
                     <span>Kategori:</span>
                   </span>
-                  {CATEGORIES.map((cat) => (
+                  {categories.map((cat) => (
                     <button
                       key={cat.id}
                       onClick={() => setSelectedCategory(cat.id)}
@@ -181,14 +193,25 @@ export default function VideoPembangunanZiShell() {
               </div>
 
               {/* Videos Grid */}
-              {filteredVideos.length === 0 ? (
+              {loading ? (
+                <div className="grid gap-6 md:grid-cols-2">
+                  {[1, 2, 3, 4].map((s) => (
+                    <div
+                      key={s}
+                      className="h-80 animate-pulse rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+                    />
+                  ))}
+                </div>
+              ) : filteredVideos.length === 0 ? (
                 <div className="flex flex-col items-center justify-center rounded-3xl border border-slate-200 bg-white p-12 text-center dark:border-slate-800 dark:bg-slate-900">
                   <Video className="h-12 w-12 text-slate-300 dark:text-slate-600" />
                   <h3 className="mt-4 text-base font-bold text-slate-900 dark:text-slate-100">
-                    Video tidak ditemukan
+                    {videos.length === 0 ? "Belum ada video ZI yang dipublikasikan" : "Video tidak ditemukan"}
                   </h3>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Coba gunakan kata kunci pencarian lain atau ganti kategori.
+                    {videos.length === 0
+                      ? "Tambahkan link YouTube atau upload video MP4/WebM melalui panel admin menu PMPZI → Video ZI."
+                      : "Coba gunakan kata kunci pencarian lain atau ganti kategori."}
                   </p>
                 </div>
               ) : (
@@ -200,31 +223,41 @@ export default function VideoPembangunanZiShell() {
                     >
                       {/* Thumbnail Container */}
                       <div className="relative aspect-video w-full overflow-hidden bg-slate-900">
-                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent opacity-60 group-hover:opacity-40 transition-opacity" />
+                        {vid.thumbnailUrl && (
+                          <img
+                            src={vid.thumbnailUrl}
+                            alt={vid.title}
+                            loading="lazy"
+                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          />
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent opacity-60 transition-opacity group-hover:opacity-40" />
 
                         <div className="absolute inset-0 flex items-center justify-center">
                           <button
-                            onClick={() => setActiveVideo(vid)}
-                            className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-600/90 text-white shadow-xl backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:bg-emerald-500 hover:shadow-[0_0_30px_rgba(16,185,129,0.5)]"
+                            onClick={() => handleOpenVideo(vid)}
+                            className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-600/90 text-white shadow-xl backdrop-blur-sm transition-all duration-300 hover:shadow-[0_0_30px_rgba(16,185,129,0.5)] group-hover:scale-110 group-hover:bg-emerald-500"
                           >
                             <Play className="h-7 w-7 translate-x-0.5 fill-current" />
                           </button>
                         </div>
 
-                        <div className="absolute top-4 left-4">
+                        <div className="absolute left-4 top-4">
                           <span className={`rounded-full px-3 py-1 text-[11px] font-bold shadow-md ${vid.badgeColor}`}>
                             {vid.category}
                           </span>
                         </div>
 
-                        <div className="absolute bottom-4 right-4 flex items-center gap-1.5 rounded-full bg-slate-950/80 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-md">
-                          <Clock className="h-3.5 w-3.5 text-emerald-400" />
-                          <span>{vid.duration}</span>
-                        </div>
+                        {vid.duration !== "-" && (
+                          <div className="absolute bottom-4 right-4 flex items-center gap-1.5 rounded-full bg-slate-950/80 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-md">
+                            <Clock className="h-3.5 w-3.5 text-emerald-400" />
+                            <span>{vid.duration}</span>
+                          </div>
+                        )}
                       </div>
 
                       {/* Body Content */}
-                      <div className="p-6 space-y-3">
+                      <div className="space-y-3 p-6">
                         <div className="flex items-center gap-4 text-xs text-slate-400">
                           <span className="flex items-center gap-1">
                             <Calendar className="h-3.5 w-3.5" />
@@ -247,7 +280,7 @@ export default function VideoPembangunanZiShell() {
 
                       <div className="border-t border-slate-100 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-900/50">
                         <button
-                          onClick={() => setActiveVideo(vid)}
+                          onClick={() => handleOpenVideo(vid)}
                           className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-md transition-all hover:bg-emerald-500 hover:shadow-[0_4px_15px_rgba(16,185,129,0.3)]"
                         >
                           <Play className="h-3.5 w-3.5 fill-current" />
@@ -266,7 +299,7 @@ export default function VideoPembangunanZiShell() {
             activeVideo &&
             createPortal(
               <div
-                className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-950/60 p-4 sm:p-6 backdrop-blur-md transition-all duration-300"
+                className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md transition-all duration-300 sm:p-6"
                 onClick={() => setActiveVideo(null)}
               >
                 <div
@@ -275,7 +308,7 @@ export default function VideoPembangunanZiShell() {
                 >
                   {/* Header Modal */}
                   <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/95 px-6 py-4">
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex min-w-0 items-center gap-2">
                       <span className={`rounded-full px-3 py-0.5 text-xs font-bold ${activeVideo.badgeColor}`}>
                         {activeVideo.category}
                       </span>
@@ -294,19 +327,31 @@ export default function VideoPembangunanZiShell() {
 
                   {/* Video Player Frame Container */}
                   <div className="relative flex-1 bg-black">
-                    <iframe
-                      src={activeVideo.embedUrl}
-                      title={activeVideo.title}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                      className="h-full w-full border-0"
-                    />
+                    {activeVideo.videoType === "upload" ? (
+                      <video
+                        src={activeVideo.videoFileUrl}
+                        controls
+                        autoPlay
+                        className="h-full w-full"
+                      />
+                    ) : (
+                      <iframe
+                        src={activeVideo.embedUrl}
+                        title={activeVideo.title}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                        className="h-full w-full border-0"
+                      />
+                    )}
                   </div>
 
                   {/* Footer Info */}
-                  <div className="border-t border-slate-800 bg-slate-950 p-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs text-slate-400">
+                  <div className="flex flex-col gap-2 border-t border-slate-800 bg-slate-950 p-5 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
                     <p className="font-medium text-slate-300">{activeVideo.description}</p>
-                    <span className="shrink-0 font-bold text-emerald-400">{activeVideo.duration} • {activeVideo.date}</span>
+                    <span className="shrink-0 font-bold text-emerald-400">
+                      {activeVideo.duration !== "-" ? `${activeVideo.duration} • ` : ""}
+                      {activeVideo.date}
+                    </span>
                   </div>
                 </div>
               </div>,

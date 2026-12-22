@@ -657,7 +657,7 @@ func CacheBustHandler(c fiber.Ctx) error {
 	defer cancel()
 
 	services.CacheBust()
-	_ = cache.Del(ctx, "cache:settings:data", "cache:seksi:data", "cache:slides:data", "cache:portal:data")
+	_ = cache.Del(ctx, "cache:settings:data", "cache:seksi:data", "cache:slides:data", "cache:portal:data", "cache:pmpzi:dokumen", "cache:pmpzi:berita", "cache:pmpzi:video")
 
 	return response.OK(c, fiber.Map{
 		"ok":      true,

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import {
   Newspaper,
@@ -16,90 +16,23 @@ import Providers from "@/components/layout/Providers";
 import Header from "@/components/layout/Header/Header";
 import Footer from "@/components/layout/Footer/Footer";
 import PageBanner from "@/components/common/PageBanner";
+import { getPocketBase } from "@/lib/pocketbase/client";
+import {
+  PMPZI_BERITA_CATEGORIES,
+  resolvePmpziBerita,
+  stripHtml,
+} from "@/lib/pmpzi";
+import { usePmpziRealtime } from "@/hooks/usePmpziRealtime";
+import { sanitizeEditorHtml } from "@/lib/berita-utils";
 
-const CATEGORIES = [
-  { id: "all", label: "Semua Berita" },
-  { id: "Manajemen Perubahan", label: "Manajemen Perubahan" },
-  { id: "Pelayanan Publik", label: "Pelayanan Publik" },
-  { id: "Anti-Gratifikasi", label: "Anti-Gratifikasi" },
-  { id: "Reformasi Birokrasi", label: "Reformasi Birokrasi" },
-];
-
-const ZI_NEWS_DATA = [
-  {
-    id: "berita-zi-1",
-    title: "Kepala Kankemenag Barut Pimpin Deklarasi Pencanangan ZI Menuju WBK/WBBM",
-    category: "Manajemen Perubahan",
-    date: "28 Juli 2026",
-    author: "Humas Kemenag Barut",
-    views: 342,
-    badgeColor: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
-    excerpt: "Kepala Kantor Kementerian Agama Kabupaten Barito Utara bersama seluruh jajaran pejabat dan ASN mendeklarasikan penandatanganan komitmen bersama Pembangunan Zona Integritas (ZI) menuju Wilayah Bebas dari Korupsi (WBK).",
-    content: `Muara Teweh (Humas) — Kepala Kantor Kementerian Agama Kabupaten Barito Utara memimpin langsung kegiatan Penandatanganan Komitmen Bersama dan Deklarasi Pencanangan Pembangunan Zona Integritas (ZI) menuju Wilayah Bebas dari Korupsi (WBK) serta Wilayah Birokrasi Bersih dan Melayani (WBBM).
-
-Acara yang berlangsung khidmat di aula utama Kantor Kementerian Agama Kabupaten Barito Utara ini dihadiri oleh seluruh Kepala Seksi, Penyelenggara, Kepala KUA Kecamatan, Kepala Madrasah Negeri, serta seluruh ASN dan Pegawai PPPK di lingkungan Kankemenag Barito Utara.
-
-Dalam pengarahannya, Kepala Kankemenag menegaskan bahwa Pembangunan Zona Integritas bukan sekadar slogan atau formalitas administratif di atas kertas, melainkan komitmen nyata seluruh elemen aparatur untuk mentransformasi pola pikir (mindset) dan budaya kerja (culture set) dalam melayani masyarakat.
-
-"Pencanangan ZI ini adalah janji dan komitmen moral kita bersama kepada publik. Kita harus memastikan seluruh alur pelayanan keagamaan berjalan dengan bersih, akuntabel, bebas pungli, dan mengedepankan keramahan 5S (Senyum, Sapa, Salam, Sopan, Santun)," ujar beliau.
-
-Deklarasi ini diakhiri dengan penandatanganan Piagam Komitmen Bersama oleh seluruh pimpinan unit kerja dan foto bersama sebagai penanda dimulainya aksi nyata 8 Area Perubahan Reformasi Birokrasi Kemenag Barito Utara.`,
-  },
-  {
-    id: "berita-zi-2",
-    title: "Peluncuran Layanan PTSP SI ATAK Berbasis Digital untuk Kemudahan Masyarakat",
-    category: "Pelayanan Publik",
-    date: "20 Juli 2026",
-    author: "Tim Inovasi PTSP",
-    views: 489,
-    badgeColor: "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300",
-    excerpt: "Inovasi Pelayanan Terpadu Satu Pintu (PTSP SI ATAK) resmi diluncurkan secara terintegrasi guna mempermudah permohonan rekomendasi, pendaftaran nikah, dan pengajuan izin operasional keagamaan.",
-    content: `Muara Teweh (Humas) — Dalam rangka meningkatkan kualitas dan efisiensi pelayanan publik, Kantor Kementerian Agama Kabupaten Barito Utara resmi mengintegrasikan sistem Pelayanan Terpadu Satu Pintu (PTSP SI ATAK) secara digital.
-
-Aplikasi PTSP SI ATAK dirancang khusus untuk memangkas birokrasi, mempercepat durasi penyelesaian dokumen permohonan, serta memberikan kepastian waktu dan biaya bagi masyarakat penerima layanan.
-
-Melalui portal ini, masyarakat dapat mengajukan permohonan izin operasional pondok pesantren, rekomendasi paspor haji/umrah, konsultasi zakat wakaf, hingga pencatatan layanan KUA secara online tanpa perlu bolak-balik ke kantor.
-
-"Sistem ini dilengkapi fitur tracking status dokumen secara real-time. Pemohon dapat memantau posisi dokumen mereka dari smartphone. Ini bukti transparansi layanan yang kami bangun," jelas Koordinator PTSP.`,
-  },
-  {
-    id: "berita-zi-3",
-    title: "Sosialisasi Budaya Kerja 5S & Motto HAPAKAT bagi Seluruh Aparatur Kemenag Barut",
-    category: "Reformasi Birokrasi",
-    date: "15 Juli 2026",
-    author: "Pokja Manajemen Perubahan",
-    views: 275,
-    badgeColor: "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300",
-    excerpt: "Penerapan etika pelayanan 5S (Senyum, Sapa, Salam, Sopan, Santun) serta nilai HAPAKAT (Harmonis, Amanah, Profesional, Akuntabel, Kreatif, Adil, Transparan) diwajibkan bagi seluruh petugas frontline.",
-    content: `Muara Teweh (Humas) — Tim Pokja Manajemen Perubahan ZI Kankemenag Barito Utara menyelenggarakan Workshop Internal Sosialisasi Budaya Kerja 5S dan Internalisasi Motto Melayani dengan HAPAKAT.
-
-Kegiatan ini bertujuan untuk menanamkan standar etika baku dalam menyambut dan melayani setiap pemohon informasi maupun layanan keagamaan di PTSP Kemenag Barito Utara.
-
-Motto HAPAKAT yang merupakan akronim dari Harmonis, Amanah, Profesional, Akuntabel, Kreatif, Adil, dan Transparan dipasang di setiap ruang pelayanan dan menjadi pedoman tindak tanduk harian aparatur.
-
-Seluruh pegawai berkomitmen untuk konsisten menerapkan senyum ramah dan kesantunan dalam menyapa masyarakat, guna menciptakan suasana pelayanan yang hangat, cepat, dan terpercaya.`,
-  },
-  {
-    id: "berita-zi-4",
-    title: "Penguatan Public Campaign Anti-Gratifikasi dan Pungli di Lingkungan Kemenag Barut",
-    category: "Anti-Gratifikasi",
-    date: "08 Juli 2026",
-    author: "Tim Pokja Pengawasan",
-    views: 310,
-    badgeColor: "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300",
-    excerpt: "Spanduk dan media informasi penolakan segala bentuk gratifikasi dipasang di lokasi strategis sebagai komitmen menjaga kebersihan tata kelola dari praktik KKN.",
-    content: `Muara Teweh (Humas) — Menguatkan komitmen integritas, Kankemenag Kabupaten Barito Utara mengencangkan gerakan Public Campaign Tolak Gratifikasi dan Pungutan Liar (Pungli).
-
-Spanduk himbauan, standing banner, dan poster sosialisasi anti-gratifikasi dipasang pada area ruang tunggu PTSP, pintu masuk kantor, serta dipublikasikan melalui akun media sosial dan kanal website resmi Kemenag Barito Utara.
-
-Masyarakat pengguna layanan diimbau secara tegas untuk tidak memberikan imbalan, uang ucapan terima kasih, atau hadiah dalam bentuk apapun kepada petugas pelayanan publik Kemenag Barito Utara.
-
-Selain itu, Kemenag Barut juga membuka saluran pengaduan masyarakat melalui Whistleblowing System (WBS) dan SP4N-LAPOR! guna menampung laporan atau saran perbaikan layanan secara rahasia dan terlindungi.`,
-  },
-];
-
-export default function BeritaZonaIntegritasShell() {
+export default function BeritaZonaIntegritasShell({ initialNews = [] }) {
   const [mounted, setMounted] = useState(false);
+  const [newsList, setNewsList] = useState(() =>
+    Array.isArray(initialNews) ? initialNews : []
+  );
+  const [loading, setLoading] = useState(
+    () => !(Array.isArray(initialNews) && initialNews.length > 0)
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [activeNews, setActiveNews] = useState(null);
@@ -107,6 +40,30 @@ export default function BeritaZonaIntegritasShell() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  const loadNews = React.useCallback(async () => {
+    try {
+      const pb = getPocketBase();
+      const records = await pb.collection("pmpzi_berita").getFullList({
+        filter: "is_published = true",
+        sort: "sort_order,-published_at",
+        requestKey: null,
+      });
+      const resolved = (records || []).map(resolvePmpziBerita).filter(Boolean);
+      setNewsList(resolved);
+    } catch (err) {
+      console.error("[PMPZI] Gagal memuat berita ZI:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (Array.isArray(initialNews) && initialNews.length > 0) return;
+    loadNews();
+  }, [initialNews, loadNews]);
+
+  usePmpziRealtime("pmpzi_berita", loadNews);
 
   useEffect(() => {
     if (activeNews) {
@@ -119,15 +76,49 @@ export default function BeritaZonaIntegritasShell() {
     };
   }, [activeNews]);
 
-  const filteredNews = ZI_NEWS_DATA.filter((item) => {
-    const matchesCategory =
-      selectedCategory === "all" || item.category === selectedCategory;
-    const matchesSearch =
-      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.excerpt.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.author.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  const categories = useMemo(() => {
+    const dynamicCats = new Set(PMPZI_BERITA_CATEGORIES);
+    for (const item of newsList) {
+      if (item.category) dynamicCats.add(item.category);
+    }
+    return [
+      { id: "all", label: "Semua Berita" },
+      ...Array.from(dynamicCats).map((cat) => ({ id: cat, label: cat })),
+    ];
+  }, [newsList]);
+
+  const filteredNews = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return newsList.filter((item) => {
+      const matchesCategory =
+        selectedCategory === "all" || item.category === selectedCategory;
+      const matchesSearch =
+        !q ||
+        item.title.toLowerCase().includes(q) ||
+        item.excerpt.toLowerCase().includes(q) ||
+        item.author.toLowerCase().includes(q) ||
+        stripHtml(item.content).toLowerCase().includes(q);
+      return matchesCategory && matchesSearch;
+    });
+  }, [newsList, selectedCategory, searchQuery]);
+
+  const handleOpenNews = (news) => {
+    setActiveNews(news);
+    if (!news?.id) return;
+    fetch(`/api/pmpzi/berita/${encodeURIComponent(news.id)}/view`, {
+      method: "POST",
+      keepalive: true,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        const nextViews = payload?.data?.views ?? payload?.views;
+        if (typeof nextViews === "number") {
+          setNewsList((prev) => prev.map((it) => (it.id === news.id ? { ...it, views: nextViews } : it)));
+          setActiveNews((prev) => (prev && prev.id === news.id ? { ...prev, views: nextViews } : prev));
+        }
+      })
+      .catch(() => {});
+  };
 
   return (
     <Providers>
@@ -182,11 +173,11 @@ export default function BeritaZonaIntegritasShell() {
 
                 {/* Category Filter Tabs */}
                 <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-                  <span className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 mr-2">
+                  <span className="mr-2 flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400">
                     <Filter className="h-3.5 w-3.5" />
                     <span>Kategori:</span>
                   </span>
-                  {CATEGORIES.map((cat) => (
+                  {categories.map((cat) => (
                     <button
                       key={cat.id}
                       onClick={() => setSelectedCategory(cat.id)}
@@ -203,14 +194,25 @@ export default function BeritaZonaIntegritasShell() {
               </div>
 
               {/* News Cards Grid */}
-              {filteredNews.length === 0 ? (
+              {loading ? (
+                <div className="grid gap-6 md:grid-cols-2">
+                  {[1, 2, 3, 4].map((s) => (
+                    <div
+                      key={s}
+                      className="h-56 animate-pulse rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+                    />
+                  ))}
+                </div>
+              ) : filteredNews.length === 0 ? (
                 <div className="flex flex-col items-center justify-center rounded-3xl border border-slate-200 bg-white p-12 text-center dark:border-slate-800 dark:bg-slate-900">
                   <Newspaper className="h-12 w-12 text-slate-300 dark:text-slate-600" />
                   <h3 className="mt-4 text-base font-bold text-slate-900 dark:text-slate-100">
-                    Berita tidak ditemukan
+                    {newsList.length === 0 ? "Belum ada berita ZI dipublikasikan" : "Berita tidak ditemukan"}
                   </h3>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Coba gunakan kata kunci pencarian lain atau pilih kategori lain.
+                    {newsList.length === 0
+                      ? "Tambahkan berita melalui panel admin menu PMPZI → Berita ZI."
+                      : "Coba gunakan kata kunci pencarian lain atau pilih kategori lain."}
                   </p>
                 </div>
               ) : (
@@ -220,7 +222,18 @@ export default function BeritaZonaIntegritasShell() {
                       key={news.id}
                       className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-md transition-all duration-300 hover:-translate-y-1 hover:border-emerald-500/40 hover:shadow-xl dark:border-slate-800 dark:bg-slate-900"
                     >
-                      <div className="p-6 sm:p-7 space-y-4">
+                      {news.coverUrl && (
+                        <div className="aspect-[16/8] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+                          <img
+                            src={news.coverUrl}
+                            alt={news.title}
+                            loading="lazy"
+                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          />
+                        </div>
+                      )}
+
+                      <div className="space-y-4 p-6 sm:p-7">
                         <div className="flex items-center justify-between gap-3">
                           <span className={`rounded-full px-3 py-1 text-[11px] font-bold ${news.badgeColor}`}>
                             {news.category}
@@ -242,7 +255,7 @@ export default function BeritaZonaIntegritasShell() {
                             {news.title}
                           </h3>
                           <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-400 sm:text-sm">
-                            {news.excerpt}
+                            {news.excerpt || stripHtml(news.content).slice(0, 180)}
                           </p>
                         </div>
                       </div>
@@ -254,7 +267,7 @@ export default function BeritaZonaIntegritasShell() {
                         </div>
 
                         <button
-                          onClick={() => setActiveNews(news)}
+                          onClick={() => handleOpenNews(news)}
                           className="group/btn inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-md transition-all hover:bg-emerald-500 hover:shadow-[0_4px_15px_rgba(16,185,129,0.3)]"
                         >
                           <span>Baca Selengkapnya</span>
@@ -273,7 +286,7 @@ export default function BeritaZonaIntegritasShell() {
             activeNews &&
             createPortal(
               <div
-                className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-950/50 p-4 sm:p-6 backdrop-blur-sm transition-all duration-300"
+                className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm transition-all duration-300 sm:p-6"
                 onClick={() => setActiveNews(null)}
               >
                 <div
@@ -298,7 +311,15 @@ export default function BeritaZonaIntegritasShell() {
                   </div>
 
                   {/* Body Content Scrollable */}
-                  <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6">
+                  <div className="flex-1 space-y-6 overflow-y-auto p-6 sm:p-8">
+                    {activeNews.coverUrl && (
+                      <img
+                        src={activeNews.coverUrl}
+                        alt={activeNews.title}
+                        className="max-h-80 w-full rounded-2xl object-cover"
+                      />
+                    )}
+
                     <div>
                       <h2 className="text-2xl font-black text-white sm:text-3xl">
                         {activeNews.title}
@@ -315,13 +336,14 @@ export default function BeritaZonaIntegritasShell() {
                       </div>
                     </div>
 
-                    <div className="whitespace-pre-line text-sm leading-relaxed text-slate-300 space-y-4">
-                      {activeNews.content}
-                    </div>
+                    <div
+                      className="prose prose-invert max-w-none space-y-4 whitespace-pre-line text-sm leading-relaxed text-slate-300"
+                      dangerouslySetInnerHTML={{ __html: sanitizeEditorHtml(activeNews.content) }}
+                    />
                   </div>
 
                   {/* Footer Modal */}
-                  <div className="border-t border-slate-800 bg-slate-950 px-6 py-4 flex items-center justify-between text-xs text-slate-400">
+                  <div className="flex items-center justify-between border-t border-slate-800 bg-slate-950 px-6 py-4 text-xs text-slate-400">
                     <span>Humas Kankemenag Kabupaten Barito Utara</span>
                     <button
                       onClick={() => setActiveNews(null)}

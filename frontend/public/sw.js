@@ -12,9 +12,11 @@ importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");
 // - Static asset (/_astro/*, images): cache-first dengan revalidate.
 // - API: network-first tanpa fallback cache (kecuali offline sederhana).
 
-const CACHE_VERSION = "v4";
+const CACHE_VERSION = "v5";
 const STATIC_CACHE = `static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `runtime-${CACHE_VERSION}`;
+const MEDIA_CACHE = `media-${CACHE_VERSION}`;
+const MAX_MEDIA_ENTRIES = 60;
 const OFFLINE_URL = "/offline.html";
 
 const PRECACHE_URLS = [
@@ -44,7 +46,7 @@ self.addEventListener("activate", (event) => {
       await Promise.all(
         keys
           .filter(
-            (key) => key !== STATIC_CACHE && key !== RUNTIME_CACHE,
+            (key) => key !== STATIC_CACHE && key !== RUNTIME_CACHE && key !== MEDIA_CACHE,
           )
           .map((key) => caches.delete(key)),
       );
@@ -67,6 +69,17 @@ function isPocketBaseMedia(url) {
   );
 }
 
+function isHeavyDocumentOrVideo(pathname) {
+  return /\.(?:pdf|mp4|webm|mov|avi|zip|rar|docx?|xlsx?)$/i.test(pathname);
+}
+
+async function trimCache(cache, maxEntries) {
+  const keys = await cache.keys();
+  if (keys.length <= maxEntries) return;
+  const excess = keys.length - maxEntries;
+  await Promise.all(keys.slice(0, excess).map((k) => cache.delete(k)));
+}
+
 function isApiRequest(url) {
   return url.pathname.startsWith("/api/");
 }
@@ -77,17 +90,21 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
-  // Caching untuk media/gambar PocketBase (Cache-First dengan background revalidate)
+  // Caching terbatas hanya untuk gambar/media ringan PocketBase (kecualikan PDF & video besar)
   if (isPocketBaseMedia(url)) {
+    if (isHeavyDocumentOrVideo(url.pathname)) {
+      return;
+    }
     event.respondWith(
       (async () => {
-        const cache = await caches.open(STATIC_CACHE);
+        const cache = await caches.open(MEDIA_CACHE);
         const cached = await cache.match(request);
         if (cached) return cached;
         try {
           const fresh = await fetch(request);
           if (fresh && fresh.ok) {
-            cache.put(request, fresh.clone());
+            await cache.put(request, fresh.clone());
+            trimCache(cache, MAX_MEDIA_ENTRIES).catch(() => {});
           }
           return fresh;
         } catch {

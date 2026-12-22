@@ -1,19 +1,13 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { createPortal } from "react-dom";
 import {
   ShieldCheck,
   CheckCircle2,
   FileText,
   Eye,
   Download,
-  ExternalLink,
-  X,
-  Sparkles,
   Users,
-  Building2,
-  FileCheck,
   Workflow,
   UserCheck,
   BarChart3,
@@ -26,18 +20,22 @@ import Header from "@/components/layout/Header/Header";
 import Footer from "@/components/layout/Footer/Footer";
 import PageBanner from "@/components/common/PageBanner";
 import PdfViewerModal from "@/components/common/PdfViewerModal";
+import { getPocketBase } from "@/lib/pocketbase/client";
+import { resolvePmpziDokumen, formatFileSize } from "@/lib/pmpzi";
+import { usePmpziRealtime } from "@/hooks/usePmpziRealtime";
 
-const EIGHT_AREAS = [
+const SIX_AREAS = [
   {
     number: "01",
     title: "Manajemen Perubahan",
     subtitle: "Change Management",
-    description: "Mewujudkan perubahan pola pikir (mindset) dan budaya kerja (culture set) seluruh aparatur Kemenag menuju Zona Integritas WBK/WBBM.",
+    description:
+      "Pembentukan tim, penyusunan rencana kerja, serta penguatan budaya kerja berintegritas seluruh aparatur menuju Zona Integritas WBK/WBBM.",
     targets: [
-      "Tim Kerja Pembangunan ZI yang solid",
+      "Pembentukan Tim Kerja Pembangunan ZI yang solid",
       "Dokumen Rencana Kerja Pembangunan ZI",
       "Monitoring & evaluasi pembangunan ZI berkala",
-      "Perubahan pola pikir dan budaya kerja 5S",
+      "Perubahan pola pikir & budaya kerja berintegritas (5S)",
     ],
     icon: Users,
     color: "from-emerald-600 to-teal-600",
@@ -47,48 +45,15 @@ const EIGHT_AREAS = [
   },
   {
     number: "02",
-    title: "Penataan Peraturan Perundang-undangan",
-    subtitle: "Regulatory Reform",
-    description: "Meningkatkan efektivitas pengelolaan dan harmonisasi aturan internal guna meminimalkan tumpang tindih regulasi keagamaan.",
-    targets: [
-      "Identifikasi dan pemetaan regulasi internal",
-      "Harmonisasi aturan sesuai regulasi pusat Kemenag",
-      "Transparansi penyebarluasan naskah hukum/JDIH",
-      "Evaluasi efektivitas pelaksanaan regulasi",
-    ],
-    icon: FileCheck,
-    color: "from-teal-600 to-cyan-600",
-    bgColor: "bg-teal-50 dark:bg-teal-950/30",
-    borderColor: "border-teal-200 dark:border-teal-800/50",
-    badgeColor: "bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300",
-  },
-  {
-    number: "03",
-    title: "Penataan dan Penguatan Organisasi",
-    subtitle: "Organizational Structuring",
-    description: "Mewujudkan organisasi yang tepat fungsi dan tepat ukuran (right-sizing) untuk meningkatkan efisiensi dan efektivitas kinerja.",
-    targets: [
-      "Penyelarasan struktur organisasi instansi vertikal",
-      "Evaluasi analisis jabatan dan beban kerja (ABK)",
-      "Pencegahan duplikasi fungsi antar seksi/unit",
-      "Peningkatan efisiensi rantai koordinasi kerja",
-    ],
-    icon: Building2,
-    color: "from-blue-600 to-indigo-600",
-    bgColor: "bg-blue-50 dark:bg-blue-950/30",
-    borderColor: "border-blue-200 dark:border-blue-800/50",
-    badgeColor: "bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300",
-  },
-  {
-    number: "04",
     title: "Penataan Tatalaksana",
-    subtitle: "Business Process & E-Government",
-    description: "Meningkatkan efisiensi sistem, Standar Operasional Prosedur (SOP), serta akselerasi digitalisasi pelayanan publik (PTSP SI ATAK).",
+    subtitle: "Business Process & Digital Service",
+    description:
+      "Penyempurnaan SOP, pemetaan proses bisnis, keterbukaan informasi publik, serta akselerasi layanan digital (PTSP SI ATAK).",
     targets: [
-      "Penyusunan & penetapan SOP Layanan Publik",
-      "Penerapan digitalisasi E-Government & SI ATAK",
-      "Keterbukaan Informasi Publik (PPID)",
-      "Evaluasi & pembaharuan berkala alur kerja",
+      "Penyusunan & penetapan SOP layanan publik",
+      "Pemetaan dan efisiensi proses bisnis",
+      "Penerapan layanan digital & E-Government (SI ATAK)",
+      "Keterbukaan informasi publik (PPID)",
     ],
     icon: Workflow,
     color: "from-indigo-600 to-purple-600",
@@ -97,15 +62,16 @@ const EIGHT_AREAS = [
     badgeColor: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300",
   },
   {
-    number: "05",
-    title: "Penataan Sistem Manajemen SDM Aparatur",
+    number: "03",
+    title: "Penataan SDM",
     subtitle: "HR Management System",
-    description: "Meningkatkan profesionalisme, akuntabilitas rekrutmen/promosi, kedisiplinan, serta kompetensi seluruh ASN Kementerian Agama.",
+    description:
+      "Pengelolaan kebutuhan pegawai, pengembangan kompetensi/pelatihan, penegakan disiplin, serta penataan pola karier ASN yang objektif.",
     targets: [
       "Perencanaan kebutuhan pegawai berbasis Anjab ABK",
-      "Pengembangan kompetensi berbasis kinerja",
-      "Penetapan kinerja individu & Sistem Informasi ASN",
-      "Penegakan disiplin & Kode Etik ASN Kemenag",
+      "Pelatihan & pengembangan kompetensi berbasis kinerja",
+      "Penegakan disiplin & kode etik ASN Kemenag",
+      "Pola mutasi internal & pengembangan karier",
     ],
     icon: UserCheck,
     color: "from-purple-600 to-pink-600",
@@ -114,15 +80,16 @@ const EIGHT_AREAS = [
     badgeColor: "bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-300",
   },
   {
-    number: "06",
-    title: "Penguatan Akuntabilitas Kinerja",
+    number: "04",
+    title: "Penguatan Akuntabilitas",
     subtitle: "Performance Accountability",
-    description: "Meningkatkan kapasitas dan akuntabilitas kinerja instansi melalui perencanaan kinerja (Renstra, PK) dan pelaporan SAKIP/LAKIP.",
+    description:
+      "Penguatan peran dan keterlibatan pimpinan dalam penetapan target kinerja terukur serta pelaporan akuntabilitas instansi (SAKIP/LAKIP).",
     targets: [
-      "Keterlibatan pimpinan dalam perencanaan kinerja",
+      "Keterlibatan aktif pimpinan dalam perencanaan kinerja",
+      "Penetapan target kinerja & perjanjian kinerja",
       "Pengelolaan data kinerja yang terukur dan valid",
-      "Pelaporan LAKIP berkala dan akuntabel",
-      "Peningkatan capaian indikator kinerja utama (IKU)",
+      "Pelaporan SAKIP/LAKIP berkala dan akuntabel",
     ],
     icon: BarChart3,
     color: "from-amber-600 to-orange-600",
@@ -131,15 +98,16 @@ const EIGHT_AREAS = [
     badgeColor: "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300",
   },
   {
-    number: "07",
+    number: "05",
     title: "Penguatan Pengawasan",
     subtitle: "Supervision & Anti-Corruption",
-    description: "Mewujudkan penyelenggaraan pemerintah yang bersih dari KKN melalui Whistleblowing System (WBS), Pengendalian Gratifikasi, & SPIP.",
+    description:
+      "Pengendalian gratifikasi, penerapan sistem pengendalian intern pemerintah (SPIP), serta pengelolaan pengaduan masyarakat yang responsif.",
     targets: [
-      "Public campaign Anti-Gratifikasi & Pungli",
-      "Penanganan benturan kepentingan (Conflict of Interest)",
-      "Penerapan Whistleblowing System (WBS)",
+      "Public campaign anti-gratifikasi & tolak pungli",
       "Penguatan Sistem Pengendalian Intern Pemerintah (SPIP)",
+      "Penanganan benturan kepentingan (Conflict of Interest)",
+      "Pengelolaan pengaduan (WBS & SP4N-LAPOR!)",
     ],
     icon: Eye,
     color: "from-rose-600 to-red-600",
@@ -148,15 +116,16 @@ const EIGHT_AREAS = [
     badgeColor: "bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300",
   },
   {
-    number: "08",
-    title: "Peningkatan Kualitas Pelayanan Publik",
+    number: "06",
+    title: "Pelayanan Publik",
     subtitle: "Public Service Quality",
-    description: "Memberikan pelayanan keagamaan yang lebih cepat, murah, aman, transparan, serta mengutamakan kepuasan masyarakat penerima layanan.",
+    description:
+      "Peningkatan kualitas standar layanan, pengembangan inovasi pelayanan keagamaan, serta pelaksanaan survei kepuasan masyarakat berkala.",
     targets: [
       "Penetapan Maklumat & Standar Pelayanan Publik",
+      "Pengembangan inovasi layanan publik terpadu",
       "Penerapan Budaya Kerja 5S & Motto HAPAKAT",
-      "Survei Kepuasan Masyarakat (SKM) berkala",
-      "Pengelolaan pengaduan terpadu (SP4N-LAPOR!)",
+      "Survei Kepuasan Masyarakat (SKM) secara berkala",
     ],
     icon: Award,
     color: "from-emerald-600 to-cyan-600",
@@ -181,31 +150,53 @@ const TARGET_RESULTS = [
   },
 ];
 
-export default function AreaPerubahanZiShell() {
-  const [activePdf, setActivePdf] = useState(null);
+function trackDokumen(id, action) {
+  if (!id) return;
+  fetch(`/api/pmpzi/dokumen/${encodeURIComponent(id)}/track`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action }),
+    keepalive: true,
+  }).catch(() => {});
+}
 
-  const pdfDocuments = [
-    {
-      title: "SK Penetapan Maklumat Pelayanan 2026",
-      number: "SK No. 46 Tahun 2026",
-      fileUrl: "/assets/documents/sk-maklumat-pelayanan-2026.pdf",
-    },
-    {
-      title: "SK Kode Etik Pelayanan & Motto HAPAKAT",
-      number: "SK Pedoman Kode Etik",
-      fileUrl: "/assets/documents/sk-kode-etik.pdf",
-    },
-    {
-      title: "SK Pedoman Budaya Kerja 5S",
-      number: "SK Pedoman 5S",
-      fileUrl: "/assets/documents/sk-pedoman-5S.pdf",
-    },
-    {
-      title: "Modul Standar Pelayanan Publik Kemenag",
-      number: "Buku Pedoman Pelayanan",
-      fileUrl: "/assets/documents/modul-standar-pelayanan.pdf",
-    },
-  ];
+export default function AreaPerubahanZiShell({ initialDocuments = [] }) {
+  const [activePdf, setActivePdf] = useState(null);
+  const [pdfDocuments, setPdfDocuments] = useState(() =>
+    Array.isArray(initialDocuments) ? initialDocuments : []
+  );
+  const [loadingDocs, setLoadingDocs] = useState(
+    () => !(Array.isArray(initialDocuments) && initialDocuments.length > 0)
+  );
+
+  const loadDocuments = React.useCallback(async () => {
+    try {
+      const pb = getPocketBase();
+      const records = await pb.collection("pmpzi_dokumen").getFullList({
+        filter: "is_published = true",
+        sort: "sort_order,-created",
+        requestKey: null,
+      });
+      const resolved = (records || []).map(resolvePmpziDokumen).filter(Boolean);
+      setPdfDocuments(resolved);
+    } catch (err) {
+      console.error("[PMPZI] Gagal memuat dokumen ZI:", err);
+    } finally {
+      setLoadingDocs(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (Array.isArray(initialDocuments) && initialDocuments.length > 0) return;
+    loadDocuments();
+  }, [initialDocuments, loadDocuments]);
+
+  usePmpziRealtime("pmpzi_dokumen", loadDocuments);
+
+  const handleOpenPdf = (doc) => {
+    setActivePdf(doc);
+    trackDokumen(doc?.id, "view");
+  };
 
   return (
     <Providers>
@@ -213,12 +204,12 @@ export default function AreaPerubahanZiShell() {
       <main id="konten-utama" className="min-h-screen pt-24 sm:pt-28 md:pt-32 lg:pt-36 xl:pt-40">
         <main className="min-h-screen bg-slate-50 transition-colors dark:bg-slate-950">
           <PageBanner
-            title="8 Area Perubahan Reformasi Birokrasi"
+            title="6 Area Perubahan Zona Integritas"
             description="Kerangka kerja utama Pembangunan Zona Integritas (ZI) menuju Wilayah Bebas dari Korupsi (WBK) & Wilayah Birokrasi Bersih dan Melayani (WBBM) Kankemenag Kab. Barito Utara."
             breadcrumb={[
               { label: "Beranda", href: "/beranda" },
               { label: "Zona Integritas", href: "/zona-integritas/area-perubahan-zi" },
-              { label: "8 Area Perubahan ZI" },
+              { label: "6 Area Perubahan ZI" },
             ]}
           />
 
@@ -236,7 +227,7 @@ export default function AreaPerubahanZiShell() {
                         Pembangunan ZI WBK/WBBM
                       </p>
                       <h2 className="text-2xl font-black text-slate-900 dark:text-slate-100 sm:text-3xl">
-                        8 Pilar Utama Reformasi Birokrasi
+                        6 Area Perubahan Zona Integritas
                       </h2>
                     </div>
                   </div>
@@ -248,7 +239,7 @@ export default function AreaPerubahanZiShell() {
                 </div>
 
                 <p className="mt-4 text-xs leading-relaxed text-slate-600 dark:text-slate-400 sm:text-sm">
-                  Reformasi Birokrasi Kementerian Agama dilaksanakan melalui 8 Area Perubahan sebagai pengungkit utama dalam mentransformasi tata kelola pemerintahan yang bersih, transparan, akuntabel, dan memberikan pelayanan publik yang berkualitas tinggi bagi seluruh masyarakat Kabupaten Barito Utara.
+                  Pembangunan Zona Integritas (ZI) Kementerian Agama Kabupaten Barito Utara berfokus pada 6 Area Perubahan sebagai komponen pengungkit utama untuk mewujudkan birokrasi yang bersih, akuntabel, efektif, dan memberikan pelayanan publik yang berkualitas tinggi bagi masyarakat.
                 </p>
               </div>
 
@@ -256,7 +247,7 @@ export default function AreaPerubahanZiShell() {
               <div className="rounded-3xl bg-slate-900 p-6 text-white shadow-xl dark:bg-slate-900/90 sm:p-8">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-emerald-400">
                   <Target className="h-4 w-4" />
-                  <span>Target Sasaran Reformasi Birokrasi</span>
+                  <span>Target Sasaran Zona Integritas</span>
                 </div>
                 <h3 className="mt-2 text-xl font-black sm:text-2xl">
                   3 Sasaran Hasil Utama Pembangunan Zona Integritas
@@ -278,7 +269,7 @@ export default function AreaPerubahanZiShell() {
                 </div>
               </div>
 
-              {/* 8 Area Perubahan Grid */}
+              {/* 6 Area Perubahan Grid */}
               <div className="space-y-6">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div>
@@ -287,7 +278,7 @@ export default function AreaPerubahanZiShell() {
                       <span>Komponen Pengungkit</span>
                     </div>
                     <h2 className="mt-2 text-2xl font-black text-slate-900 dark:text-slate-100 sm:text-3xl">
-                      Rincian 8 Area Perubahan ZI
+                      Rincian 6 Area Perubahan ZI
                     </h2>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -295,8 +286,8 @@ export default function AreaPerubahanZiShell() {
                   </p>
                 </div>
 
-                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-                  {EIGHT_AREAS.map((area) => {
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  {SIX_AREAS.map((area) => {
                     const IconComponent = area.icon;
                     return (
                       <div
@@ -325,13 +316,13 @@ export default function AreaPerubahanZiShell() {
                           </p>
 
                           <div className="mt-4 border-t border-slate-200/60 pt-4 dark:border-slate-800">
-                            <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+                            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                               Target Capaian:
                             </p>
                             <ul className="space-y-1.5">
                               {area.targets.map((target, tIdx) => (
                                 <li key={tIdx} className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400">
-                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" />
+                                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                                   <span>{target}</span>
                                 </li>
                               ))}
@@ -360,41 +351,80 @@ export default function AreaPerubahanZiShell() {
                   </div>
                 </div>
 
-                <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {pdfDocuments.map((doc, index) => (
-                    <div
-                      key={index}
-                      className="flex flex-col justify-between rounded-2xl border border-slate-100 bg-slate-50/70 p-4 transition-all hover:border-emerald-500/40 hover:bg-emerald-50/40 dark:border-slate-800 dark:bg-slate-800/40 dark:hover:bg-slate-800"
-                    >
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                          {doc.number}
-                        </span>
-                        <h4 className="mt-1 text-sm font-bold text-slate-900 dark:text-slate-100">
-                          {doc.title}
-                        </h4>
-                      </div>
+                {loadingDocs ? (
+                  <div className="mt-6 flex flex-wrap justify-center gap-4">
+                    {[1, 2, 3].map((skeleton) => (
+                      <div
+                        key={skeleton}
+                        className="h-40 w-full animate-pulse rounded-2xl border border-slate-100 bg-slate-100/70 dark:border-slate-800 dark:bg-slate-800/40 sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)]"
+                      />
+                    ))}
+                  </div>
+                ) : pdfDocuments.length === 0 ? (
+                  <div className="mt-6 flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-10 text-center dark:border-slate-800 dark:bg-slate-800/30">
+                    <FileText className="h-10 w-10 text-slate-300 dark:text-slate-600" />
+                    <p className="mt-3 text-sm font-bold text-slate-700 dark:text-slate-200">
+                      Belum ada dokumen pendukung yang dipublikasikan
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      Dokumen SK dan pedoman dapat diunggah melalui panel admin menu PMPZI &rarr; Dokumen &amp; SK ZI.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="mt-6 flex flex-wrap justify-center gap-4">
+                    {pdfDocuments.map((doc, index) => (
+                      <div
+                        key={doc.id || index}
+                        className="flex w-full flex-col justify-between rounded-2xl border border-slate-100 bg-slate-50/70 p-5 transition-all hover:border-emerald-500/40 hover:bg-emerald-50/40 dark:border-slate-800 dark:bg-slate-800/40 dark:hover:bg-slate-800 sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)]"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                              {doc.number || doc.document_number || "Dokumen ZI"}
+                            </span>
+                            {doc.file_size > 0 && (
+                              <span className="text-[10px] font-semibold text-slate-400">
+                                {formatFileSize(doc.file_size)}
+                              </span>
+                            )}
+                          </div>
+                          <h4 className="mt-1 text-sm font-bold text-slate-900 dark:text-slate-100">
+                            {doc.title}
+                          </h4>
+                          {doc.description && (
+                            <p className="mt-1.5 line-clamp-2 text-[11px] text-slate-500 dark:text-slate-400">
+                              {doc.description}
+                            </p>
+                          )}
+                        </div>
 
-                      <div className="mt-4 flex items-center gap-2">
-                        <button
-                          onClick={() => setActivePdf(doc)}
-                          className="group/btn flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition-all hover:bg-emerald-500"
-                        >
-                          <Eye className="h-3.5 w-3.5 transition-transform group-hover/btn:scale-110" />
-                          <span>Lihat PDF</span>
-                        </button>
-                        <a
-                          href={doc.fileUrl}
-                          download
-                          className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-700 dark:text-slate-200"
-                          title="Unduh PDF"
-                        >
-                          <Download className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                        </a>
+                        <div className="mt-4 flex items-center gap-2">
+                          <button
+                            onClick={() => handleOpenPdf(doc)}
+                            disabled={!doc.fileUrl}
+                            className="group/btn flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition-all hover:bg-emerald-500 disabled:opacity-50"
+                          >
+                            <Eye className="h-3.5 w-3.5 transition-transform group-hover/btn:scale-110" />
+                            <span>Lihat PDF</span>
+                          </button>
+                          {doc.fileUrl && (
+                            <a
+                              href={doc.fileUrl}
+                              download
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => trackDokumen(doc?.id, "download")}
+                              className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-700 dark:text-slate-200"
+                              title="Unduh PDF"
+                            >
+                              <Download className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                            </a>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </section>

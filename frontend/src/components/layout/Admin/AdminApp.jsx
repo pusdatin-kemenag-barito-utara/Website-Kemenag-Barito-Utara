@@ -12,6 +12,9 @@ import AdminLaporanPageClient from "@/components/features/admin/AdminLaporanPage
 import AdminSeksiListManager from "@/components/features/admin/AdminSeksiListManager";
 import AdminSeksiDetailManager from "@/components/features/admin/AdminSeksiDetailManager";
 import YoutubeManager from "@/components/features/admin/youtube/YoutubeManager";
+import PmpziDokumenManager from "@/components/features/admin/pmpzi/PmpziDokumenManager";
+import PmpziBeritaManager from "@/components/features/admin/pmpzi/PmpziBeritaManager";
+import PmpziVideoManager from "@/components/features/admin/pmpzi/PmpziVideoManager";
 import AdminUsersManager from "@/components/features/admin/users/AdminUsersManager";
 import PengaturanForm from "@/components/features/admin/pengaturan/PengaturanForm";
 import Link from "@/components/common/NextLink";
@@ -46,6 +49,15 @@ function hasPageAccess(ctx, role, page) {
       return hasPermAccess(ctx, PERMISSIONS.HOMEPAGE_SLIDES_VIEW) || hasPermAccess(ctx, "slides");
     case "youtube":
       return hasPermAccess(ctx, PERMISSIONS.HOMEPAGE_SLIDES_VIEW) || hasPermAccess(ctx, "youtube:manage");
+    case "pmpzi-dokumen":
+    case "pmpzi-berita":
+    case "pmpzi-video":
+      return (
+        role === "admin" ||
+        hasPermAccess(ctx, PERMISSIONS.PMPZI_VIEW) ||
+        hasPermAccess(ctx, PERMISSIONS.PMPZI_MANAGE) ||
+        hasPermAccess(ctx, "pmpzi")
+      );
     case "users":
       return hasPermAccess(ctx, PERMISSIONS.USER_VIEW);
     case "pengaturan":
@@ -146,6 +158,27 @@ function Guard({ page, id = null }) {
         content = (
           <div className="p-4 sm:p-6 lg:p-8">
             <YoutubeManager />
+          </div>
+        );
+        break;
+      case "pmpzi-dokumen":
+        content = (
+          <div className="p-4 sm:p-6 lg:p-8">
+            <PmpziDokumenManager />
+          </div>
+        );
+        break;
+      case "pmpzi-berita":
+        content = (
+          <div className="p-4 sm:p-6 lg:p-8">
+            <PmpziBeritaManager />
+          </div>
+        );
+        break;
+      case "pmpzi-video":
+        content = (
+          <div className="p-4 sm:p-6 lg:p-8">
+            <PmpziVideoManager />
           </div>
         );
         break;

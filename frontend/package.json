@@ -40,11 +40,15 @@
     "@types/node": "^24.13.4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@vitest/coverage-v8": "^4.1.4",
+    "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^9.39.5",
-    "happy-dom": "^20.9.0",
+    "happy-dom": "^21.0.4",
     "tailwindcss": "^4",
     "typescript": "^7.0.2",
-    "vitest": "^4.1.4"
+    "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "css-what": "^8.1.0",
+    "css-select": "^7.0.0"
   }
 }

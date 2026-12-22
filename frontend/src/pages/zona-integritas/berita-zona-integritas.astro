@@ -2,8 +2,10 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import BeritaZonaIntegritasShell from "@/components/features/zona-integritas/BeritaZonaIntegritasShell";
 import { breadcrumbSchema } from "@/lib/structured-data";
+import { getPublicPmpziBerita } from "@/lib/pocketbase/db";
 
 export const prerender = false;
+const initialNews = await getPublicPmpziBerita();
 ---
 
 <BaseLayout
@@ -18,5 +20,5 @@ export const prerender = false;
     ]),
   ]}
 >
-  <BeritaZonaIntegritasShell client:load />
+  <BeritaZonaIntegritasShell initialNews={initialNews} client:load />
 </BaseLayout>

@@ -54,8 +54,8 @@ export default function ZonaIntegritasShell() {
               Sedang Mengarahkan...
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-              Halaman Zona Integritas dipusatkan pada 8 Area Perubahan Reformasi
-              Birokrasi. Anda akan dialihkan secara otomatis dalam{" "}
+              Halaman Zona Integritas dipusatkan pada 6 Area Perubahan Zona
+              Integritas (ZI). Anda akan dialihkan secara otomatis dalam{" "}
               <span className="font-bold text-emerald-700 dark:text-emerald-400">{countdown} detik</span>.
             </p>
 
@@ -64,7 +64,7 @@ export default function ZonaIntegritasShell() {
                 href={REDIRECT_URL}
                 className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-md transition-all hover:bg-emerald-500"
               >
-                <span>Lanjut ke 8 Area Perubahan ZI</span>
+                <span>Lanjut ke 6 Area Perubahan ZI</span>
                 <ArrowRight className="h-4 w-4" />
               </a>
             </div>

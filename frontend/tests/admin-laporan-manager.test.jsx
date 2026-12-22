@@ -75,7 +75,7 @@ describe("AdminLaporanCategoryManager", () => {
         expect(await screen.findByText("Deskripsi laporan 2025")).toBeInTheDocument();
     });
 
-    it("shows upload button and category switch buttons", () => {
+    it("shows upload button and category switch buttons", async () => {
         render(
             <AdminLaporanCategoryManager
                 category={category}
@@ -98,5 +98,8 @@ describe("AdminLaporanCategoryManager", () => {
         expect(
             screen.getByRole("button", { name: /laporan kinerja/i }),
         ).toBeInTheDocument();
+
+        // Wait for initial async fetch effect to settle cleanly inside act()
+        expect(await screen.findByText("Laporan 2025")).toBeInTheDocument();
     });
 });

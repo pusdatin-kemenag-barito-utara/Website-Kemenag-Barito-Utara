@@ -1,5 +1,10 @@
 import { getPocketBase, getPocketBaseFileUrl } from "./client";
 import { DEFAULT_PTSP_SERVICES } from "@/data/ptsp-services";
+import {
+  resolvePmpziDokumen,
+  resolvePmpziBerita,
+  resolvePmpziVideo,
+} from "@/lib/pmpzi";
 
 /**
  * Service Database PocketBase untuk Akses Publik & SSR
@@ -755,5 +760,62 @@ export async function getLaporanCategoryBySlug(slug) {
   } catch (err) {
     console.error(`[PocketBase] Gagal mengambil kategori laporan slug=${slug}:`, err);
     return null;
+  }
+}
+
+export async function getPublicPmpziDokumen() {
+  try {
+    return await withCache("pmpzi:dokumen", 60_000, 600_000, async () => {
+      const pb = getPocketBase();
+      const records = await withRetry(() =>
+        pb.collection("pmpzi_dokumen").getFullList({
+          filter: "is_published = true",
+          sort: "sort_order,-created",
+          requestKey: null,
+        })
+      );
+      return (records || []).map(resolvePmpziDokumen).filter(Boolean);
+    });
+  } catch (err) {
+    console.error("[PocketBase] Error getPublicPmpziDokumen:", err);
+    return [];
+  }
+}
+
+export async function getPublicPmpziBerita() {
+  try {
+    return await withCache("pmpzi:berita", 60_000, 600_000, async () => {
+      const pb = getPocketBase();
+      const records = await withRetry(() =>
+        pb.collection("pmpzi_berita").getFullList({
+          filter: "is_published = true",
+          sort: "sort_order,-published_at",
+          requestKey: null,
+        })
+      );
+      return (records || []).map(resolvePmpziBerita).filter(Boolean);
+    });
+  } catch (err) {
+    console.error("[PocketBase] Error getPublicPmpziBerita:", err);
+    return [];
+  }
+}
+
+export async function getPublicPmpziVideos() {
+  try {
+    return await withCache("pmpzi:video", 60_000, 600_000, async () => {
+      const pb = getPocketBase();
+      const records = await withRetry(() =>
+        pb.collection("pmpzi_video").getFullList({
+          filter: "is_published = true",
+          sort: "sort_order,-published_at",
+          requestKey: null,
+        })
+      );
+      return (records || []).map(resolvePmpziVideo).filter(Boolean);
+    });
+  } catch (err) {
+    console.error("[PocketBase] Error getPublicPmpziVideos:", err);
+    return [];
   }
 }
